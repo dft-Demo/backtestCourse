@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Straddle parameter heatmap 2021–2025</title>
+<style>
+  :root { --bg:#fbfbfa; --ink:#1f1f1d; --ink2:#5c5b57; --muted:#8a8984; --line:#e4e3df; --gap:#fbfbfa; --card:#ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1d1d1b; --ink:#f0efec; --ink2:#bdbcb7; --muted:#8a8984; --line:#383835; --gap:#1d1d1b; --card:#252523; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:28px 32px 48px; background:var(--bg); color:var(--ink);
+         font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  h1 { font-size:20px; margin:0 0 4px; font-weight:600; }
+  .sub { color:var(--ink2); margin:0 0 18px; max-width:860px; }
+  .controls { display:flex; gap:8px; align-items:center; margin-bottom:18px; flex-wrap:wrap; }
+  .controls span { color:var(--ink2); margin-right:4px; }
+  button { font:inherit; padding:6px 12px; border-radius:6px; border:1px solid var(--line);
+           background:var(--card); color:var(--ink); cursor:pointer; }
+  button[aria-pressed="true"] { border-color:var(--ink); font-weight:600; }
+  .explain { color:var(--ink2); font-size:13px; margin:-8px 0 16px; min-height:20px; }
+  .grid { display:grid; grid-template-columns: 64px repeat(3, minmax(200px, 1fr)); gap:14px 18px; max-width:980px; }
+  .colhead, .rowhead { color:var(--ink2); font-weight:600; font-size:13px; }
+  .colhead { text-align:center; }
+  .rowhead { display:flex; align-items:center; }
+  .panel { display:grid; grid-template-columns: 30px repeat(3, 1fr); grid-template-rows: 18px repeat(3, 46px); gap:2px; }
+  .ax { color:var(--muted); font-size:11px; display:flex; align-items:center; justify-content:center; }
+  .cell { border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:12px;
+          font-variant-numeric: tabular-nums; cursor:default; }
+  .cell.top { outline:2px solid var(--ink); outline-offset:-2px; }
+  .cell:hover { outline:2px solid var(--ink2); outline-offset:-2px; }
+  .legend { display:flex; align-items:center; gap:10px; margin:20px 0 6px; color:var(--ink2); font-size:12px; }
+  .bar { width:260px; height:10px; border-radius:4px; }
+  .note { color:var(--muted); font-size:12px; margin-top:4px; }
+  h2 { font-size:15px; margin:30px 0 10px; font-weight:600; }
+  .agg { display:grid; grid-template-columns: 64px repeat(3, 110px); grid-template-rows: 22px repeat(3, 40px); gap:2px; }
+  #tip { position:fixed; pointer-events:none; background:var(--card); color:var(--ink); border:1px solid var(--line);
+         border-radius:6px; padding:8px 10px; font-size:12px; box-shadow:0 4px 14px rgba(0,0,0,.12); display:none;
+         font-variant-numeric: tabular-nums; line-height:1.5; }
+  #tip b { font-weight:600; }
+  table { border-collapse:collapse; font-size:12px; margin-top:8px; font-variant-numeric: tabular-nums; }
+  th, td { padding:4px 10px; border-bottom:1px solid var(--line); text-align:right; }
+  th { color:var(--ink2); font-weight:600; }
+  td:nth-child(-n+4), th:nth-child(-n+4) { text-align:left; }
+  details { margin-top:26px; }
+  summary { cursor:pointer; color:var(--ink2); }
+</style>
+</head>
+<body>
+<h1>Where does the profit live? Nifty expiry re-entry straddle, 2021–2025</h1>
+<p class="sub">81 parameter combinations. Each small grid is SL-1 (rows) × SL-2 (columns); panels split by entry time (columns) and strike (rows).
+One colour scale is shared across all 81 cells. The outlined cells are the top 5 for the selected view.</p>
+
+<div class="controls" role="group" aria-label="Metric">
+  <span>Colour by</span>
+  <button data-m="net" aria-pressed="true">Net P&amp;L</button>
+  <button data-m="cluster" aria-pressed="false">Cluster score</button>
+  <button data-m="ret_dd" aria-pressed="false">Net ÷ max drawdown</button>
+</div>
+<div class="explain" id="explain"></div>
+
+<div class="grid" id="grid"></div>
+<div class="legend"><span id="lo"></span><div class="bar" id="bar"></div><span id="hi"></span></div>
+<div class="note">Light = low, dark = high. Hover any cell for full stats.</div>
+
+<h2>Average of the selected view by entry time × strike (all SL settings pooled)</h2>
+<div class="agg" id="agg"></div>
+
+<details><summary>Table view (all 81 combinations)</summary><div id="tbl"></div></details>
+<div id="tip"></div>
+
+<script>
+const DATA = [{"sl1": 100, "sl2": 50, "time": "09:30", "strike": "ATM", "net": 216867.0499999999, "cluster": 152276.0899999999, "ret_dd": 8.044582065163947, "max_dd": -26958.15000000005, "win": 0.6612903225806451, "days": 248.0, "worst_year": 30560.699999999968}, {"sl1": 100, "sl2": 100, "time": "09:30", "strike": "ATM", "net": 205331.4999999999, "cluster": 155340.9699999999, "ret_dd": 4.381410136724687, "max_dd": -46864.25, "win": 0.625, "days": 248.0, "worst_year": 4657.499999999983}, {"sl1": 50, "sl2": 100, "time": "10:00", "strike": "ATM", "net": 194791.5499999998, "cluster": 138633.23999999985, "ret_dd": 3.935306055038085, "max_dd": -49498.44999999998, "win": 0.6455696202531646, "days": 237.0, "worst_year": -11142.700000000024}, {"sl1": 100, "sl2": 75, "time": "09:30", "strike": "ATM", "net": 192112.4499999999, "cluster": 163233.54166666657, "ret_dd": 5.659112834690087, "max_dd": -33947.44999999998, "win": 0.6451612903225806, "days": 248.0, "worst_year": 12295.649999999983}, {"sl1": 50, "sl2": 100, "time": "09:30", "strike": "ATM", "net": 167634.04999999978, "cluster": 145199.13999999984, "ret_dd": 2.0281162494003664, "max_dd": -82655.05000000002, "win": 0.6532258064516129, "days": 248.0, "worst_year": -68585.45000000003}, {"sl1": 50, "sl2": 75, "time": "09:45", "strike": "ATM", "net": 165333.99999999985, "cluster": 136269.95714285696, "ret_dd": 2.8517637886679044, "max_dd": -57976.04999999999, "win": 0.6356275303643725, "days": 247.0, "worst_year": -37996.15000000004}, {"sl1": 50, "sl2": 50, "time": "09:45", "strike": "ATM", "net": 161290.9999999998, "cluster": 133251.58333333317, "ret_dd": 3.666350323068264, "max_dd": -43992.24999999999, "win": 0.6234817813765182, "days": 247.0, "worst_year": -16351.80000000004}, {"sl1": 50, "sl2": 75, "time": "10:00", "strike": "ATM", "net": 156572.8499999998, "cluster": 142046.8666666665, "ret_dd": 3.197965079763842, "max_dd": -48960.15000000004, "win": 0.679324894514768, "days": 237.0, "worst_year": -24409.200000000037}, {"sl1": 75, "sl2": 100, "time": "09:30", "strike": "ATM", "net": 155052.39999999985, "cluster": 146079.90833333318, "ret_dd": 2.9226935488735397, "max_dd": -53051.19999999998, "win": 0.6169354838709677, "days": 248.0, "worst_year": -21790.30000000002}, {"sl1": 50, "sl2": 50, "time": "10:00", "strike": "ATM", "net": 153964.3999999998, "cluster": 129750.59999999983, "ret_dd": 4.606443930504399, "max_dd": -33423.69999999998, "win": 0.6244725738396625, "days": 237.0, "worst_year": -3785.350000000039}, {"sl1": 50, "sl2": 75, "time": "09:30", "strike": "ATM", "net": 153640.1999999998, "cluster": 138766.22499999983, "ret_dd": 3.1995510138631738, "max_dd": -48019.29999999997, "win": 0.6411290322580645, "days": 248.0, "worst_year": -35135.80000000003}, {"sl1": 75, "sl2": 50, "time": "09:45", "strike": "ATM", "net": 152300.3499999998, "cluster": 124011.48571428555, "ret_dd": 3.330170443985256, "max_dd": -45733.50000000003, "win": 0.6680161943319838, "days": 247.0, "worst_year": -17523.35000000003}, {"sl1": 75, "sl2": 75, "time": "09:30", "strike": "ATM", "net": 143838.59999999983, "cluster": 141306.57142857127, "ret_dd": 3.4528984680974646, "max_dd": -41657.34999999998, "win": 0.6330645161290323, "days": 248.0, "worst_year": 3606.499999999975}, {"sl1": 50, "sl2": 100, "time": "09:45", "strike": "ATM", "net": 143543.39999999982, "cluster": 131714.22499999983, "ret_dd": 2.884717528856031, "max_dd": -49759.950000000055, "win": 0.6356275303643725, "days": 247.0, "worst_year": -31763.30000000003}, {"sl1": 100, "sl2": 75, "time": "09:45", "strike": "ATM", "net": 142243.14999999988, "cluster": 128343.34285714272, "ret_dd": 3.2397422202584147, "max_dd": -43905.7, "win": 0.6477732793522267, "days": 247.0, "worst_year": -27541.75000000002}, {"sl1": 75, "sl2": 75, "time": "09:45", "strike": "ATM", "net": 139636.3999999998, "cluster": 126806.26874999984, "ret_dd": 2.9453004541245584, "max_dd": -47409.899999999965, "win": 0.680161943319838, "days": 247.0, "worst_year": -33664.15000000002}, {"sl1": 75, "sl2": 100, "time": "10:00", "strike": "ATM", "net": 139121.74999999985, "cluster": 121907.54999999986, "ret_dd": 2.2971618552419826, "max_dd": -60562.45000000001, "win": 0.6371308016877637, "days": 237.0, "worst_year": -39553.50000000002}, {"sl1": 75, "sl2": 75, "time": "10:00", "strike": "ATM", "net": 136997.5499999998, "cluster": 118689.62142857128, "ret_dd": 2.496342883382254, "max_dd": -54879.30000000003, "win": 0.6708860759493671, "days": 237.0, "worst_year": -43394.35000000003}, {"sl1": 100, "sl2": 50, "time": "10:00", "strike": "ATM", "net": 136888.44999999984, "cluster": 108047.18999999987, "ret_dd": 3.5613394263652376, "max_dd": -38437.34999999999, "win": 0.5966386554621849, "days": 238.0, "worst_year": 13690.54999999997}, {"sl1": 100, "sl2": 100, "time": "10:00", "strike": "ATM", "net": 136116.24999999988, "cluster": 113744.82999999989, "ret_dd": 3.2985084573256405, "max_dd": -41266.0, "win": 0.5714285714285714, "days": 238.0, "worst_year": 14638.249999999976}, {"sl1": 75, "sl2": 50, "time": "10:00", "strike": "ATM", "net": 130114.69999999984, "cluster": 120843.28333333317, "ret_dd": 3.169312536612868, "max_dd": -41054.55000000002, "win": 0.6371308016877637, "days": 237.0, "worst_year": -20324.55000000004}, {"sl1": 100, "sl2": 100, "time": "09:45", "strike": "ATM", "net": 129414.74999999988, "cluster": 126020.09999999987, "ret_dd": 2.3740707278705946, "max_dd": -54511.75, "win": 0.6194331983805668, "days": 247.0, "worst_year": -39469.250000000015}, {"sl1": 50, "sl2": 50, "time": "09:30", "strike": "ATM", "net": 127786.4499999998, "cluster": 125618.79999999984, "ret_dd": 3.817249944363197, "max_dd": -33476.05000000006, "win": 0.6209677419354839, "days": 248.0, "worst_year": -14926.650000000029}, {"sl1": 75, "sl2": 50, "time": "09:30", "strike": "ATM", "net": 125054.24999999984, "cluster": 136934.40833333318, "ret_dd": 4.475477863152727, "max_dd": -27942.10000000001, "win": 0.6088709677419355, "days": 248.0, "worst_year": -1365.4000000000387}, {"sl1": 100, "sl2": 50, "time": "09:45", "strike": "ATM", "net": 123393.79999999986, "cluster": 137438.75833333321, "ret_dd": 2.8719141082305155, "max_dd": -42965.7, "win": 0.6072874493927125, "days": 247.0, "worst_year": -18300.700000000023}, {"sl1": 100, "sl2": 75, "time": "10:00", "strike": "ATM", "net": 121745.39999999988, "cluster": 117913.77499999986, "ret_dd": 2.5788189939578143, "max_dd": -47209.74999999999, "win": 0.5714285714285714, "days": 238.0, "worst_year": -3056.700000000028}, {"sl1": 50, "sl2": 100, "time": "09:30", "strike": "OTM1", "net": 106125.64999999992, "cluster": 88335.2499999999, "ret_dd": 3.174098023322933, "max_dd": -33434.899999999994, "win": 0.5901639344262295, "days": 122.0, "worst_year": -10540.750000000024}, {"sl1": 75, "sl2": 100, "time": "09:30", "strike": "OTM1", "net": 105213.69999999992, "cluster": 90799.09999999993, "ret_dd": 4.114337890972509, "max_dd": -25572.45, "win": 0.5901639344262295, "days": 122.0, "worst_year": 2299.199999999973}, {"sl1": 100, "sl2": 50, "time": "09:30", "strike": "OTM1", "net": 103952.89999999997, "cluster": 92293.78333333328, "ret_dd": 7.500019840768805, "max_dd": -13860.350000000006, "win": 0.5983606557377049, "days": 122.0, "worst_year": 7796.049999999994}, {"sl1": 75, "sl2": 100, "time": "09:45", "strike": "ATM", "net": 99409.1999999998, "cluster": 121225.12142857128, "ret_dd": 1.8602090576686243, "max_dd": -53439.80000000003, "win": 0.6153846153846154, "days": 247.0, "worst_year": -44469.10000000002}, {"sl1": 100, "sl2": 100, "time": "09:30", "strike": "OTM1", "net": 94793.74999999996, "cluster": 97053.94999999995, "ret_dd": 4.067441161957476, "max_dd": -23305.5, "win": 0.5737704918032787, "days": 122.0, "worst_year": 6995.749999999989}, {"sl1": 75, "sl2": 75, "time": "09:30", "strike": "OTM1", "net": 79811.69999999991, "cluster": 76527.64374999993, "ret_dd": 4.523344517240588, "max_dd": -17644.400000000016, "win": 0.6229508196721312, "days": 122.0, "worst_year": 7190.149999999993}, {"sl1": 100, "sl2": 75, "time": "09:30", "strike": "OTM1", "net": 79008.49999999997, "cluster": 92591.12142857138, "ret_dd": 4.65632366808109, "max_dd": -16968.000000000007, "win": 0.5573770491803278, "days": 122.0, "worst_year": 7589.19999999999}, {"sl1": 50, "sl2": 75, "time": "09:30", "strike": "OTM1", "net": 74364.04999999992, "cluster": 80021.73571428562, "ret_dd": 3.3869580069229306, "max_dd": -21956.00000000001, "win": 0.6147540983606558, "days": 122.0, "worst_year": 6626.499999999994}, {"sl1": 50, "sl2": 50, "time": "09:30", "strike": "OTM1", "net": 60322.099999999904, "cluster": 65402.05833333324, "ret_dd": 3.496142901025268, "max_dd": -17253.90000000001, "win": 0.5901639344262295, "days": 122.0, "worst_year": 6831.2499999999945}, {"sl1": 50, "sl2": 100, "time": "10:00", "strike": "OTM1", "net": 59136.64999999993, "cluster": 59531.89999999993, "ret_dd": 1.5971072734073573, "max_dd": -37027.35000000001, "win": 0.6263736263736264, "days": 91.0, "worst_year": -28003.100000000024}, {"sl1": 50, "sl2": 100, "time": "09:30", "strike": "OTM2", "net": 57100.89999999998, "cluster": 58561.439999999966, "ret_dd": 10.88258052220316, "max_dd": -5247.0, "win": 0.5555555555555556, "days": 36.0, "worst_year": -3035.000000000001}, {"sl1": 75, "sl2": 50, "time": "09:30", "strike": "OTM1", "net": 55759.74999999991, "cluster": 70767.12142857135, "ret_dd": 2.553359312751281, "max_dd": -21837.8, "win": 0.5901639344262295, "days": 122.0, "worst_year": 1870.5499999999936}, {"sl1": 100, "sl2": 100, "time": "09:30", "strike": "OTM2", "net": 54370.5, "cluster": 57342.22999999998, "ret_dd": 6.551649344780843, "max_dd": -8298.749999999996, "win": 0.5555555555555556, "days": 36.0, "worst_year": -1608.2500000000002}, {"sl1": 100, "sl2": 50, "time": "09:45", "strike": "OTM1", "net": 52939.74999999995, "cluster": 62925.61428571423, "ret_dd": 1.312592667893146, "max_dd": -40332.2, "win": 0.5833333333333334, "days": 108.0, "worst_year": -18151.50000000001}, {"sl1": 75, "sl2": 100, "time": "09:30", "strike": "OTM2", "net": 52198.54999999999, "cluster": 58834.57499999998, "ret_dd": 6.833746817048184, "max_dd": -7638.3499999999985, "win": 0.6111111111111112, "days": 36.0, "worst_year": -3634.9500000000007}, {"sl1": 50, "sl2": 75, "time": "09:30", "strike": "OTM2", "net": 52016.59999999998, "cluster": 46223.14166666664, "ret_dd": 6.6391739419002365, "max_dd": -7834.800000000001, "win": 0.5833333333333334, "days": 36.0, "worst_year": -1619.9500000000005}, {"sl1": 100, "sl2": 75, "time": "09:45", "strike": "OTM1", "net": 49857.44999999996, "cluster": 59680.662499999955, "ret_dd": 1.5092471087176624, "max_dd": -33034.65000000002, "win": 0.5370370370370371, "days": 108.0, "worst_year": -18232.750000000007}, {"sl1": 100, "sl2": 75, "time": "09:30", "strike": "OTM2", "net": 48601.099999999984, "cluster": 51392.79166666666, "ret_dd": 3.480058142865325, "max_dd": -13965.600000000002, "win": 0.5555555555555556, "days": 36.0, "worst_year": -8082.650000000005}, {"sl1": 50, "sl2": 50, "time": "10:00", "strike": "OTM1", "net": 46810.04999999992, "cluster": 52399.449999999924, "ret_dd": 2.2680496538090624, "max_dd": -20638.900000000027, "win": 0.6153846153846154, "days": 91.0, "worst_year": -9369.550000000028}, {"sl1": 75, "sl2": 50, "time": "09:45", "strike": "OTM2", "net": 46757.59999999999, "cluster": 33266.6357142857, "ret_dd": 7.094212518680916, "max_dd": -6590.950000000002, "win": 0.7407407407407407, "days": 27.0, "worst_year": 2194.2500000000005}, {"sl1": 100, "sl2": 50, "time": "09:45", "strike": "OTM2", "net": 45951.9, "cluster": 43373.17499999999, "ret_dd": 5.656836857169235, "max_dd": -8123.25, "win": 0.7037037037037037, "days": 27.0, "worst_year": -1465.9000000000003}, {"sl1": 100, "sl2": 50, "time": "09:30", "strike": "OTM2", "net": 45234.74999999999, "cluster": 55583.97999999998, "ret_dd": 2.815399983817662, "max_dd": -16066.899999999998, "win": 0.6388888888888888, "days": 36.0, "worst_year": -4426.400000000005}, {"sl1": 50, "sl2": 75, "time": "10:00", "strike": "OTM1", "net": 44620.84999999994, "cluster": 52208.34285714278, "ret_dd": 1.5116437033548873, "max_dd": -29518.100000000028, "win": 0.6373626373626373, "days": 91.0, "worst_year": -24108.300000000025}, {"sl1": 75, "sl2": 100, "time": "09:45", "strike": "OTM2", "net": 44589.84999999999, "cluster": 35981.6857142857, "ret_dd": 5.547312175762929, "max_dd": -8038.0999999999985, "win": 0.7037037037037037, "days": 27.0, "worst_year": 1542.2999999999995}, {"sl1": 100, "sl2": 100, "time": "09:45", "strike": "OTM1", "net": 43605.74999999997, "cluster": 62734.69999999995, "ret_dd": 1.1534386985848426, "max_dd": -37805.0, "win": 0.5277777777777778, "days": 108.0, "worst_year": -22298.50000000001}, {"sl1": 75, "sl2": 75, "time": "09:45", "strike": "OTM2", "net": 42607.99999999999, "cluster": 35480.80624999999, "ret_dd": 6.459280819841126, "max_dd": -6596.399999999998, "win": 0.7407407407407407, "days": 27.0, "worst_year": 946.2499999999998}, {"sl1": 75, "sl2": 100, "time": "09:45", "strike": "OTM1", "net": 42397.949999999946, "cluster": 51811.187499999935, "ret_dd": 0.941659800065296, "max_dd": -45024.70000000001, "win": 0.5740740740740741, "days": 108.0, "worst_year": -37621.900000000016}, {"sl1": 100, "sl2": 100, "time": "10:00", "strike": "OTM1", "net": 42325.99999999995, "cluster": 50966.76666666663, "ret_dd": 1.2328888824159083, "max_dd": -34330.75, "win": 0.5494505494505495, "days": 91.0, "worst_year": -14805.000000000018}, {"sl1": 100, "sl2": 75, "time": "09:45", "strike": "OTM2", "net": 41607.95, "cluster": 41169.60714285714, "ret_dd": 4.35033928254028, "max_dd": -9564.3, "win": 0.6296296296296297, "days": 27.0, "worst_year": -2853.650000000001}, {"sl1": 75, "sl2": 75, "time": "09:30", "strike": "OTM2", "net": 39533.94999999999, "cluster": 49849.87857142855, "ret_dd": 4.29261923504981, "max_dd": -9209.75, "win": 0.5833333333333334, "days": 36.0, "worst_year": -4025.600000000001}, {"sl1": 50, "sl2": 50, "time": "09:45", "strike": "OTM1", "net": 38833.29999999993, "cluster": 56350.09999999992, "ret_dd": 1.4096313599082315, "max_dd": -27548.55000000001, "win": 0.6018518518518519, "days": 108.0, "worst_year": -22720.200000000023}, {"sl1": 100, "sl2": 100, "time": "09:45", "strike": "OTM2", "net": 36747.24999999999, "cluster": 41028.84166666666, "ret_dd": 3.3388379065964013, "max_dd": -11006.0, "win": 0.6296296296296297, "days": 27.0, "worst_year": -2368.7500000000005}, {"sl1": 75, "sl2": 50, "time": "09:45", "strike": "OTM1", "net": 36289.899999999936, "cluster": 54045.724999999926, "ret_dd": 1.122518481858391, "max_dd": -32329.000000000007, "win": 0.6481481481481481, "days": 108.0, "worst_year": -18086.15000000002}, {"sl1": 50, "sl2": 50, "time": "09:30", "strike": "OTM2", "net": 35346.69999999998, "cluster": 39779.42999999997, "ret_dd": 2.9954068964348357, "max_dd": -11800.3, "win": 0.5833333333333334, "days": 36.0, "worst_year": -3677.850000000001}, {"sl1": 75, "sl2": 75, "time": "09:45", "strike": "OTM1", "net": 34690.89999999994, "cluster": 51755.872222222155, "ret_dd": 1.1128437247379137, "max_dd": -31173.20000000002, "win": 0.6296296296296297, "days": 108.0, "worst_year": -26317.10000000002}, {"sl1": 75, "sl2": 50, "time": "09:30", "strike": "OTM2", "net": 34179.24999999999, "cluster": 42801.99999999998, "ret_dd": 2.4084056469825565, "max_dd": -14191.649999999998, "win": 0.5833333333333334, "days": 36.0, "worst_year": -2544.9000000000005}, {"sl1": 50, "sl2": 75, "time": "09:45", "strike": "OTM1", "net": 33871.84999999993, "cluster": 53783.09374999993, "ret_dd": 0.8448488733469334, "max_dd": -40092.20000000001, "win": 0.5648148148148148, "days": 108.0, "worst_year": -35046.150000000016}, {"sl1": 100, "sl2": 75, "time": "10:00", "strike": "OTM1", "net": 33491.849999999955, "cluster": 43566.65714285709, "ret_dd": 1.418728382955017, "max_dd": -23606.95000000001, "win": 0.5494505494505495, "days": 91.0, "worst_year": -15567.45000000002}, {"sl1": 100, "sl2": 50, "time": "10:00", "strike": "OTM1", "net": 28093.59999999996, "cluster": 48992.49999999994, "ret_dd": 0.9313171194197316, "max_dd": -30165.45000000001, "win": 0.5384615384615384, "days": 91.0, "worst_year": -14983.750000000016}, {"sl1": 100, "sl2": 50, "time": "10:00", "strike": "OTM2", "net": 27747.099999999995, "cluster": 26930.69999999999, "ret_dd": 4.656530312565554, "max_dd": -5958.75, "win": 0.5652173913043478, "days": 23.0, "worst_year": -991.0000000000016}, {"sl1": 50, "sl2": 100, "time": "09:45", "strike": "OTM2", "net": 25365.499999999985, "cluster": 29944.374999999975, "ret_dd": 2.698658410732712, "max_dd": -9399.300000000005, "win": 0.6296296296296297, "days": 27.0, "worst_year": -9399.300000000005}, {"sl1": 100, "sl2": 100, "time": "10:00", "strike": "OTM2", "net": 25251.749999999996, "cluster": 27020.659999999985, "ret_dd": 2.2004923532743663, "max_dd": -11475.5, "win": 0.5652173913043478, "days": 23.0, "worst_year": 2978.999999999999}, {"sl1": 75, "sl2": 100, "time": "10:00", "strike": "OTM1", "net": 25008.99999999996, "cluster": 46084.964285714224, "ret_dd": 0.5579184192943524, "max_dd": -44825.55, "win": 0.6043956043956044, "days": 91.0, "worst_year": -37877.80000000002}, {"sl1": 100, "sl2": 75, "time": "10:00", "strike": "OTM2", "net": 22813.59999999999, "cluster": 27665.63333333332, "ret_dd": 2.6777311540831588, "max_dd": -8519.75, "win": 0.5652173913043478, "days": 23.0, "worst_year": -1631.2500000000018}, {"sl1": 50, "sl2": 100, "time": "09:45", "strike": "OTM1", "net": 19573.14999999993, "cluster": 61430.59285714278, "ret_dd": 0.3262349346885086, "max_dd": -59997.10000000001, "win": 0.5740740740740741, "days": 108.0, "worst_year": -52723.55000000002}, {"sl1": 50, "sl2": 75, "time": "09:45", "strike": "OTM2", "net": 18976.649999999987, "cluster": 29668.364285714262, "ret_dd": 1.9374703278864247, "max_dd": -9794.550000000005, "win": 0.6296296296296297, "days": 27.0, "worst_year": -6634.850000000004}, {"sl1": 50, "sl2": 75, "time": "10:00", "strike": "OTM2", "net": 17807.44999999999, "cluster": 20986.758333333313, "ret_dd": 1.6016558510183787, "max_dd": -11118.15, "win": 0.5652173913043478, "days": 23.0, "worst_year": -11118.15}, {"sl1": 50, "sl2": 50, "time": "09:45", "strike": "OTM2", "net": 17032.499999999985, "cluster": 28720.099999999977, "ret_dd": 1.369898820917849, "max_dd": -12433.399999999998, "win": 0.6296296296296297, "days": 27.0, "worst_year": -10959.950000000004}, {"sl1": 50, "sl2": 50, "time": "10:00", "strike": "OTM2", "net": 15373.849999999991, "cluster": 21414.229999999974, "ret_dd": 1.4168924647939234, "max_dd": -10850.400000000003, "win": 0.5217391304347826, "days": 23.0, "worst_year": -9395.65}, {"sl1": 75, "sl2": 75, "time": "10:00", "strike": "OTM2", "net": 15081.549999999994, "cluster": 17565.899999999987, "ret_dd": 2.0484417551222758, "max_dd": -7362.449999999999, "win": 0.6521739130434783, "days": 23.0, "worst_year": -7362.45}, {"sl1": 75, "sl2": 50, "time": "10:00", "strike": "OTM1", "net": 14794.249999999953, "cluster": 38969.785714285645, "ret_dd": 0.5459979037341559, "max_dd": -27095.80000000002, "win": 0.6153846153846154, "days": 91.0, "worst_year": -24945.40000000002}, {"sl1": 50, "sl2": 100, "time": "10:00", "strike": "OTM2", "net": 14060.19999999999, "cluster": 24866.899999999976, "ret_dd": 0.8930399766263125, "max_dd": -15744.2, "win": 0.5652173913043478, "days": 23.0, "worst_year": -15744.2}, {"sl1": 75, "sl2": 50, "time": "10:00", "strike": "OTM2", "net": 10047.299999999992, "cluster": 21633.60833333332, "ret_dd": 1.03778876098105, "max_dd": -9681.450000000004, "win": 0.6086956521739131, "days": 23.0, "worst_year": -6141.700000000005}, {"sl1": 75, "sl2": 100, "time": "10:00", "strike": "OTM2", "net": 7964.699999999995, "cluster": 21992.841666666656, "ret_dd": 0.6829383317327475, "max_dd": -11662.4, "win": 0.5652173913043478, "days": 23.0, "worst_year": -11627.75}, {"sl1": 75, "sl2": 75, "time": "10:00", "strike": "OTM1", "net": 6638.699999999953, "cluster": 38915.58124999994, "ret_dd": 0.1740615810980336, "max_dd": -38139.95000000002, "win": 0.6043956043956044, "days": 91.0, "worst_year": -35608.00000000002}];
+const TIMES = ["09:30","09:45","10:00"], STRIKES = ["ATM","OTM1","OTM2"], SL = [50,75,100];
+const RAMP = ["#cde2fb","#b7d3f6","#9ec5f4","#86b6ef","#6da7ec","#5598e7","#3987e5","#2a78d6","#256abf","#1c5cab","#184f95","#104281","#0d366b"];
+const DARK_FROM = 7; // ramp index from which text flips to white
+const EXPLAIN = {
+  net: "Total net P&L in ₹ for 2021–2025 after slippage and brokerage.",
+  cluster: "The combo's net averaged with every combo one step away on one parameter (SL-1, SL-2, time or strike). A high score means the whole neighbourhood is profitable, not just one lucky cell.",
+  ret_dd: "Net P&L divided by the worst peak-to-trough drawdown. Higher means more profit per unit of pain."
+};
+const fmtR = v => "₹" + (Math.abs(v) >= 1e5 ? (v/1e5).toFixed(2) + "L" : Math.round(v/1e3) + "k");
+const FMT = { net: fmtR, cluster: fmtR, ret_dd: v => v.toFixed(2) };
+const LABEL = { net: "Net P&L", cluster: "Cluster score", ret_dd: "Net ÷ max DD" };
+let metric = "net";
+
+const find = (a,b,t,s) => DATA.find(d => d.sl1===a && d.sl2===b && d.time===t && d.strike===s);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt!=null) e.textContent = txt; return e; };
+function scale(vals) { const lo = Math.min(...vals), hi = Math.max(...vals);
+  return v => Math.min(RAMP.length-1, Math.max(0, Math.round((v-lo)/(hi-lo || 1)*(RAMP.length-1)))); }
+const tip = document.getElementById("tip");
+function hover(e, d) {
+  if (!d) { tip.style.display = "none"; return; }
+  tip.innerHTML = `<b>SL-1 ${d.sl1}% · SL-2 ${d.sl2}% · ${d.time} · ${d.strike}</b><br>
+    Net ${fmtR(d.net)} · Cluster ${fmtR(d.cluster)}<br>
+    Max DD ${fmtR(d.max_dd)} · Net/DD ${d.ret_dd.toFixed(2)}<br>
+    Win days ${(d.win*100).toFixed(1)}% · Traded ${d.days} · Worst year ${fmtR(d.worst_year)}`;
+  tip.style.display = "block";
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px";
+}
+function paint(cell, idx, text) {
+  cell.style.background = RAMP[idx];
+  cell.style.color = idx >= DARK_FROM ? "#ffffff" : "#1f1f1d";
+  cell.textContent = text;
+}
+
+function render() {
+  document.querySelectorAll("button[data-m]").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === metric));
+  document.getElementById("explain").textContent = EXPLAIN[metric];
+  const vals = DATA.map(d => d[metric]), s = scale(vals), f = FMT[metric];
+  const top = new Set([...DATA].sort((a,b) => b[metric]-a[metric]).slice(0,5));
+
+  const g = document.getElementById("grid"); g.innerHTML = "";
+  g.append(el("div"));
+  TIMES.forEach(t => g.append(el("div", "colhead", "Entry " + t)));
+  STRIKES.forEach(st => {
+    g.append(el("div", "rowhead", st));
+    TIMES.forEach(t => {
+      const p = el("div", "panel");
+      p.append(el("div", "ax", ""));
+      SL.forEach(b => p.append(el("div", "ax", "SL2 " + b)));
+      SL.forEach(a => {
+        p.append(el("div", "ax", "SL1 " + a));
+        SL.forEach(b => {
+          const d = find(a,b,t,st), c = el("div", "cell" + (top.has(d) ? " top" : ""));
+          paint(c, s(d[metric]), f(d[metric]));
+          c.setAttribute("aria-label", `SL-1 ${a}, SL-2 ${b}, ${t}, ${st}: ${LABEL[metric]} ${f(d[metric])}`);
+          c.onmousemove = e => hover(e, d); c.onmouseleave = () => hover(null, null);
+          p.append(c);
+        });
+      });
+      g.append(p);
+    });
+  });
+  document.getElementById("lo").textContent = f(Math.min(...vals));
+  document.getElementById("hi").textContent = f(Math.max(...vals));
+  document.getElementById("bar").style.background = `linear-gradient(90deg, ${RAMP.join(",")})`;
+
+  const agg = document.getElementById("agg"); agg.innerHTML = "";
+  const means = {};
+  STRIKES.forEach(st => TIMES.forEach(t => {
+    const xs = DATA.filter(d => d.strike===st && d.time===t).map(d => d[metric]);
+    means[st+t] = xs.reduce((a,b)=>a+b,0)/xs.length; }));
+  const s2 = scale(Object.values(means));
+  agg.append(el("div"));
+  TIMES.forEach(t => agg.append(el("div", "ax", t)));
+  STRIKES.forEach(st => {
+    agg.append(el("div", "ax", st));
+    TIMES.forEach(t => { const c = el("div", "cell"); paint(c, s2(means[st+t]), f(means[st+t])); agg.append(c); });
+  });
+
+  const rows = [...DATA].sort((a,b) => b[metric]-a[metric]);
+  document.getElementById("tbl").innerHTML = `<table><tr><th>SL-1</th><th>SL-2</th><th>Time</th><th>Strike</th>
+    <th>Net</th><th>Cluster</th><th>Net/DD</th><th>Max DD</th><th>Win days</th><th>Traded</th></tr>` +
+    rows.map(d => `<tr><td>${d.sl1}%</td><td>${d.sl2}%</td><td>${d.time}</td><td>${d.strike}</td><td>${fmtR(d.net)}</td>
+      <td>${fmtR(d.cluster)}</td><td>${d.ret_dd.toFixed(2)}</td><td>${fmtR(d.max_dd)}</td><td>${(d.win*100).toFixed(1)}%</td><td>${d.days}</td></tr>`).join("") + "</table>";
+}
+document.querySelectorAll("button[data-m]").forEach(b => b.onclick = () => { metric = b.dataset.m; render(); });
+render();
+</script>
+</body>
+</html>

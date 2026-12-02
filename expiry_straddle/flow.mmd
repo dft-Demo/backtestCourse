@@ -1,0 +1,13 @@
+flowchart TD
+    A[Expiry day 2021-2025] --> B[Prev day spot mid = H+L / 2]
+    B --> C[10:00 spot -> ATM strike]
+    C --> D{CE+PE >= 0.3% of mid?}
+    D -- no --> X[Skip day]
+    D -- yes --> E[Sell S1 CE+PE, SL = 1.5x each premium]
+    E --> F{Any leg high >= SL?}
+    F -- SL hit, first time --> G[Exit that leg; other leg stays]
+    G --> H[Next 5-min close: sell S2 ATM CE+PE, SL 1.5x, no filter]
+    H --> F
+    F -- later SLs --> I[Exit leg only, no S3]
+    F -- 15:15 --> J[Buy back all open legs]
+    J --> K[P&L: qty 65, 0.2pt slip/order, Rs80 per leg round trip]

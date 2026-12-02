@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Straddle parameter heatmap 2021–2025</title>
+<style>
+  :root { --bg:#fbfbfa; --ink:#1f1f1d; --ink2:#5c5b57; --muted:#8a8984; --line:#e4e3df; --gap:#fbfbfa; --card:#ffffff; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#1d1d1b; --ink:#f0efec; --ink2:#bdbcb7; --muted:#8a8984; --line:#383835; --gap:#1d1d1b; --card:#252523; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; padding:28px 32px 48px; background:var(--bg); color:var(--ink);
+         font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  h1 { font-size:20px; margin:0 0 4px; font-weight:600; }
+  .sub { color:var(--ink2); margin:0 0 18px; max-width:860px; }
+  .controls { display:flex; gap:8px; align-items:center; margin-bottom:18px; flex-wrap:wrap; }
+  .controls span { color:var(--ink2); margin-right:4px; }
+  button { font:inherit; padding:6px 12px; border-radius:6px; border:1px solid var(--line);
+           background:var(--card); color:var(--ink); cursor:pointer; }
+  button[aria-pressed="true"] { border-color:var(--ink); font-weight:600; }
+  .explain { color:var(--ink2); font-size:13px; margin:-8px 0 16px; min-height:20px; }
+  .grid { display:grid; grid-template-columns: 64px repeat(3, minmax(200px, 1fr)); gap:14px 18px; max-width:980px; }
+  .colhead, .rowhead { color:var(--ink2); font-weight:600; font-size:13px; }
+  .colhead { text-align:center; }
+  .rowhead { display:flex; align-items:center; }
+  .panel { display:grid; grid-template-columns: 30px repeat(3, 1fr); grid-template-rows: 18px repeat(3, 46px); gap:2px; }
+  .ax { color:var(--muted); font-size:11px; display:flex; align-items:center; justify-content:center; }
+  .cell { border-radius:4px; display:flex; align-items:center; justify-content:center; font-size:12px;
+          font-variant-numeric: tabular-nums; cursor:default; }
+  .cell.top { outline:2px solid var(--ink); outline-offset:-2px; }
+  .cell:hover { outline:2px solid var(--ink2); outline-offset:-2px; }
+  .legend { display:flex; align-items:center; gap:10px; margin:20px 0 6px; color:var(--ink2); font-size:12px; }
+  .bar { width:260px; height:10px; border-radius:4px; }
+  .note { color:var(--muted); font-size:12px; margin-top:4px; }
+  h2 { font-size:15px; margin:30px 0 10px; font-weight:600; }
+  .agg { display:grid; grid-template-columns: 64px repeat(3, 110px); grid-template-rows: 22px repeat(3, 40px); gap:2px; }
+  #tip { position:fixed; pointer-events:none; background:var(--card); color:var(--ink); border:1px solid var(--line);
+         border-radius:6px; padding:8px 10px; font-size:12px; box-shadow:0 4px 14px rgba(0,0,0,.12); display:none;
+         font-variant-numeric: tabular-nums; line-height:1.5; }
+  #tip b { font-weight:600; }
+  table { border-collapse:collapse; font-size:12px; margin-top:8px; font-variant-numeric: tabular-nums; }
+  th, td { padding:4px 10px; border-bottom:1px solid var(--line); text-align:right; }
+  th { color:var(--ink2); font-weight:600; }
+  td:nth-child(-n+4), th:nth-child(-n+4) { text-align:left; }
+  details { margin-top:26px; }
+  summary { cursor:pointer; color:var(--ink2); }
+</style>
+</head>
+<body>
+<h1>Where does the profit live? Nifty expiry re-entry straddle, 2021–2025</h1>
+<p class="sub">81 parameter combinations. Each small grid is SL-1 (rows) × SL-2 (columns); panels split by entry time (columns) and strike (rows).
+One colour scale is shared across all 81 cells. The outlined cells are the top 5 for the selected view.</p>
+
+<div class="controls" role="group" aria-label="Metric">
+  <span>Colour by</span>
+  <button data-m="net" aria-pressed="true">Net P&amp;L</button>
+  <button data-m="cluster" aria-pressed="false">Cluster score</button>
+  <button data-m="ret_dd" aria-pressed="false">Net ÷ max drawdown</button>
+</div>
+<div class="explain" id="explain"></div>
+
+<div class="grid" id="grid"></div>
+<div class="legend"><span id="lo"></span><div class="bar" id="bar"></div><span id="hi"></span></div>
+<div class="note">Light = low, dark = high. Hover any cell for full stats.</div>
+
+<h2>Average of the selected view by entry time × strike (all SL settings pooled)</h2>
+<div class="agg" id="agg"></div>
+
+<details><summary>Table view (all 81 combinations)</summary><div id="tbl"></div></details>
+<div id="tip"></div>
+
+<script>
+const DATA = /*DATA*/[];
+const TIMES = ["09:30","09:45","10:00"], STRIKES = ["ATM","OTM1","OTM2"], SL = [50,75,100];
+const RAMP = ["#cde2fb","#b7d3f6","#9ec5f4","#86b6ef","#6da7ec","#5598e7","#3987e5","#2a78d6","#256abf","#1c5cab","#184f95","#104281","#0d366b"];
+const DARK_FROM = 7; // ramp index from which text flips to white
+const EXPLAIN = {
+  net: "Total net P&L in ₹ for 2021–2025 after slippage and brokerage.",
+  cluster: "The combo's net averaged with every combo one step away on one parameter (SL-1, SL-2, time or strike). A high score means the whole neighbourhood is profitable, not just one lucky cell.",
+  ret_dd: "Net P&L divided by the worst peak-to-trough drawdown. Higher means more profit per unit of pain."
+};
+const fmtR = v => "₹" + (Math.abs(v) >= 1e5 ? (v/1e5).toFixed(2) + "L" : Math.round(v/1e3) + "k");
+const FMT = { net: fmtR, cluster: fmtR, ret_dd: v => v.toFixed(2) };
+const LABEL = { net: "Net P&L", cluster: "Cluster score", ret_dd: "Net ÷ max DD" };
+let metric = "net";
+
+const find = (a,b,t,s) => DATA.find(d => d.sl1===a && d.sl2===b && d.time===t && d.strike===s);
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt!=null) e.textContent = txt; return e; };
+function scale(vals) { const lo = Math.min(...vals), hi = Math.max(...vals);
+  return v => Math.min(RAMP.length-1, Math.max(0, Math.round((v-lo)/(hi-lo || 1)*(RAMP.length-1)))); }
+const tip = document.getElementById("tip");
+function hover(e, d) {
+  if (!d) { tip.style.display = "none"; return; }
+  tip.innerHTML = `<b>SL-1 ${d.sl1}% · SL-2 ${d.sl2}% · ${d.time} · ${d.strike}</b><br>
+    Net ${fmtR(d.net)} · Cluster ${fmtR(d.cluster)}<br>
+    Max DD ${fmtR(d.max_dd)} · Net/DD ${d.ret_dd.toFixed(2)}<br>
+    Win days ${(d.win*100).toFixed(1)}% · Traded ${d.days} · Worst year ${fmtR(d.worst_year)}`;
+  tip.style.display = "block";
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8);
+  tip.style.left = x + "px"; tip.style.top = (e.clientY + 14) + "px";
+}
+function paint(cell, idx, text) {
+  cell.style.background = RAMP[idx];
+  cell.style.color = idx >= DARK_FROM ? "#ffffff" : "#1f1f1d";
+  cell.textContent = text;
+}
+
+function render() {
+  document.querySelectorAll("button[data-m]").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === metric));
+  document.getElementById("explain").textContent = EXPLAIN[metric];
+  const vals = DATA.map(d => d[metric]), s = scale(vals), f = FMT[metric];
+  const top = new Set([...DATA].sort((a,b) => b[metric]-a[metric]).slice(0,5));
+
+  const g = document.getElementById("grid"); g.innerHTML = "";
+  g.append(el("div"));
+  TIMES.forEach(t => g.append(el("div", "colhead", "Entry " + t)));
+  STRIKES.forEach(st => {
+    g.append(el("div", "rowhead", st));
+    TIMES.forEach(t => {
+      const p = el("div", "panel");
+      p.append(el("div", "ax", ""));
+      SL.forEach(b => p.append(el("div", "ax", "SL2 " + b)));
+      SL.forEach(a => {
+        p.append(el("div", "ax", "SL1 " + a));
+        SL.forEach(b => {
+          const d = find(a,b,t,st), c = el("div", "cell" + (top.has(d) ? " top" : ""));
+          paint(c, s(d[metric]), f(d[metric]));
+          c.setAttribute("aria-label", `SL-1 ${a}, SL-2 ${b}, ${t}, ${st}: ${LABEL[metric]} ${f(d[metric])}`);
+          c.onmousemove = e => hover(e, d); c.onmouseleave = () => hover(null, null);
+          p.append(c);
+        });
+      });
+      g.append(p);
+    });
+  });
+  document.getElementById("lo").textContent = f(Math.min(...vals));
+  document.getElementById("hi").textContent = f(Math.max(...vals));
+  document.getElementById("bar").style.background = `linear-gradient(90deg, ${RAMP.join(",")})`;
+
+  const agg = document.getElementById("agg"); agg.innerHTML = "";
+  const means = {};
+  STRIKES.forEach(st => TIMES.forEach(t => {
+    const xs = DATA.filter(d => d.strike===st && d.time===t).map(d => d[metric]);
+    means[st+t] = xs.reduce((a,b)=>a+b,0)/xs.length; }));
+  const s2 = scale(Object.values(means));
+  agg.append(el("div"));
+  TIMES.forEach(t => agg.append(el("div", "ax", t)));
+  STRIKES.forEach(st => {
+    agg.append(el("div", "ax", st));
+    TIMES.forEach(t => { const c = el("div", "cell"); paint(c, s2(means[st+t]), f(means[st+t])); agg.append(c); });
+  });
+
+  const rows = [...DATA].sort((a,b) => b[metric]-a[metric]);
+  document.getElementById("tbl").innerHTML = `<table><tr><th>SL-1</th><th>SL-2</th><th>Time</th><th>Strike</th>
+    <th>Net</th><th>Cluster</th><th>Net/DD</th><th>Max DD</th><th>Win days</th><th>Traded</th></tr>` +
+    rows.map(d => `<tr><td>${d.sl1}%</td><td>${d.sl2}%</td><td>${d.time}</td><td>${d.strike}</td><td>${fmtR(d.net)}</td>
+      <td>${fmtR(d.cluster)}</td><td>${d.ret_dd.toFixed(2)}</td><td>${fmtR(d.max_dd)}</td><td>${(d.win*100).toFixed(1)}%</td><td>${d.days}</td></tr>`).join("") + "</table>";
+}
+document.querySelectorAll("button[data-m]").forEach(b => b.onclick = () => { metric = b.dataset.m; render(); });
+render();
+</script>
+</body>
+</html>
